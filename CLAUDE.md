@@ -1,6 +1,6 @@
 # Sentinel Hunter contributor guide
 
-**Status:** authoritative · **Derived from:** `spec/`, [.agents/outline-method.md](.agents/outline-method.md) · **Updated:** 2026-11-21
+**Status:** authoritative · **Derived from:** `spec/`, [.agents/outline-method.md](.agents/outline-method.md) · **Updated:** 2026-12-08
 
 ## Critical context management and orchestration
 
@@ -8,7 +8,7 @@ The `.agents/` directory is **critical project context**, not optional documenta
 
 `@.agents/evals/orchestrator.md` is the master orchestrator plan and directs the system's planning, delegation, integration, evaluation, state management, and constitution-evolution workflow. Read it at session start, then load the linked allocation, fitness, and state files it references before orchestrating work.
 
-Read [.agents/go.md](.agents/go.md) before editing Go and [.agents/python-langgraph.md](.agents/python-langgraph.md) before editing Python. Write behavior and contract tests first, then make the smallest implementation change that satisfies them.
+Language rules start at [.agents/language-idioms.md](.agents/language-idioms.md), which indexes the core style guides. Read [.agents/go.md](.agents/go.md) before editing Go and [.agents/python-langgraph.md](.agents/python-langgraph.md) before editing Python. Write behavior and contract tests first, then make the smallest implementation change that satisfies them.
 
 Before writing or changing any document under `.agents/`, `plans/` or `spec/`, read [.agents/outline-method.md](.agents/outline-method.md). It defines the authority ladder, the provenance header, and the rule that every path named must exist or be marked `(planned)`. `uv run python .github/scripts/validate_outlines.py` enforces the mechanical parts.
 
