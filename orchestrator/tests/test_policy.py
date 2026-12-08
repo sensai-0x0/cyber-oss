@@ -100,10 +100,12 @@ CLASSIFY_TABLE = [
     ("3example.com", "rpz", None, False, "3example.com"),
     ("https://c2.example/path", "rpz", None, False, "c2.example"),
     ("Evil.Example", "rpz", None, False, "evil.example"),
-    # IPv4-mapped ranges are judged at their IPv4 width, as enforcerd.Breadth.Derive does.
-    ("::ffff:10.0.0.0/104", "nftables", 104, True, "::ffff:a00:0/104"),
-    ("::ffff:192.0.2.7/128", "nftables", 128, False, "::ffff:c000:207/128"),
-    ("::ffff:192.0.2.7", "nftables", 128, False, "::ffff:c000:207"),
+    # IPv4-mapped ranges are judged at their IPv4 width, as enforcerd.Breadth.Derive does,
+    # and spelled as Go's netip spells them, whatever the CPython patch release prints.
+    ("::ffff:10.0.0.0/104", "nftables", 104, True, "::ffff:10.0.0.0/104"),
+    ("::ffff:192.0.2.7/128", "nftables", 128, False, "::ffff:192.0.2.7/128"),
+    ("::ffff:192.0.2.7", "nftables", 128, False, "::ffff:192.0.2.7"),
+    ("::ffff:c000:207", "nftables", 128, False, "::ffff:192.0.2.7"),
 ]
 
 

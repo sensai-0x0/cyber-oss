@@ -35,6 +35,20 @@ def _is_port(text: str) -> bool:
     return text.isascii() and text.isdigit() and 0 < int(text) <= 65535
 
 
+def _go_form(value: ipaddress.IPv4Network | ipaddress.IPv6Network | Any) -> str:
+    """Spell an address or range as Go's netip does, independent of the CPython release.
+
+    CPython 3.12.12 and 3.13 began printing IPv4-mapped IPv6 with a dotted tail
+    (`::ffff:192.0.2.7`); earlier releases print hex (`::ffff:c000:207`). Go always uses
+    the dotted tail, so pin that form here.
+    """
+    address = getattr(value, "network_address", value)
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+        mapped = f"::ffff:{address.ipv4_mapped}"
+        return f"{mapped}/{value.prefixlen}" if value is not address else mapped
+    return str(value)
+
+
 def classify_target(target: str, config: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """Derive kind, prefix length, breadth and the bare target from the target alone.
 
@@ -82,7 +96,7 @@ def classify_target(target: str, config: dict[str, Any] | None = None) -> dict[s
             bits, width, limit = bits - 96, 32, config["broad_prefix_threshold"]
         # A range at or below the threshold is broad, so a /24 needs an operator.
         broad = bits < width and bits <= limit
-        bare = str(network) if "/" in text else str(network.network_address)
+        bare = _go_form(network) if "/" in text else _go_form(network.network_address)
         return {"kind": "nftables", "prefix_len": network.prefixlen, "broad": broad, "target": bare}
     name = text.lower()
     if _HOSTNAME.fullmatch(name):  # fullmatch: Python's $ would allow a trailing newline
@@ -128,9 +142,48 @@ def synthesize_policy(state: GraphState) -> dict[str, Any]:
     return {"policy": policy}
 
 
-def apply_decision(policy: Policy, decision: dict[str, Any], config: dict[str, Any]) -> Policy:
-    """Return a new policy reflecting an operator decision, leaving the input untouched."""
-    if not bool(decision.get("approved", False)):
+INVALID_MOVE_REASON = "operator move was malformed; failed closed"
+_MOVE_KEYS = frozenset({"approved", "ttl_seconds"})
+
+
+def parse_move(decision: Any) -> dict[str, Any] | None:
+    """Return the operator's move if it is in the closed set, else None.
+
+    Legal moves: `{"approved": False}` (reject) and `{"approved": True}` with an optional
+    positive integer `ttl_seconds` (approve). Types are exact: `"false"` and `1` are not
+    booleans, `True` is not a TTL. Unknown keys are refused, so a move cannot carry a new
+    target, breadth or kind into the resumed state (ADR 0008).
+    """
+    if not isinstance(decision, dict) or not decision.keys() <= _MOVE_KEYS:
+        return None
+    approved = decision.get("approved")
+    if not isinstance(approved, bool):
+        return None
+    if not approved:
+        return {"approved": False} if "ttl_seconds" not in decision else None
+    if "ttl_seconds" not in decision:
+        return {"approved": True}
+    ttl = decision["ttl_seconds"]
+    if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl <= 0:
+        return None
+    return {"approved": True, "ttl_seconds": ttl}
+
+
+def apply_decision(policy: Policy, decision: Any, config: dict[str, Any]) -> Policy:
+    """Return a new policy reflecting an operator decision, leaving the input untouched.
+
+    A move outside the closed set fails closed: the action becomes `observe`, never approved.
+    """
+    move = parse_move(decision)
+    if move is None:
+        return {
+            **policy,
+            "action": "observe",
+            "approved": False,
+            "ttl_seconds": 0,
+            "reason": INVALID_MOVE_REASON,
+        }
+    if not move["approved"]:
         return {
             **policy,
             "action": "observe",
@@ -138,7 +191,7 @@ def apply_decision(policy: Policy, decision: dict[str, Any], config: dict[str, A
             "ttl_seconds": 0,
             "reason": "operator rejected mitigation",
         }
-    requested_ttl = int(decision.get("ttl_seconds", config["default_ttl_seconds"]))
+    requested_ttl = move.get("ttl_seconds", config["default_ttl_seconds"])
     return {
         **policy,
         "approved": True,

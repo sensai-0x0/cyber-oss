@@ -24,7 +24,7 @@ Owner: `orchestrator/graph.py` · Parallel-safe: yes · Model tier: mid, escalat
 
 - [ ] P2.2.1 Add a durable checkpointer option (e.g. SQLite-backed) alongside the existing in-memory default passed to `build_graph(checkpointer=...)`, so production callers have a real choice, not just the test-only in-memory one.
 - [ ] P2.2.2 Test: start a graph run, hit the broad-action `interrupt()`, terminate the process, restart against the same checkpoint store and thread ID, resume with `approve`/`reject`, confirm the resumed policy matches what would have happened without the restart.
-- [ ] 🔒 HUMAN CHECKPOINT: confirm the choice of checkpointer backend (SQLite vs. Postgres vs. other) against actual deployment plans before this becomes the default — this is an infra decision, not purely an engineering one, and overlaps with Phase 4.
+- [x] 🔒 HUMAN CHECKPOINT: confirm the choice of checkpointer backend (SQLite vs. Postgres vs. other) against actual deployment plans before this becomes the default — this is an infra decision, not purely an engineering one, and overlaps with Phase 4. **Decided 2026-12-08 by Sunyata: SQLite, for the propose-only layer in `orchestrator/layer.py`.** `build_graph()` itself still defaults to none.
 
 ### P2.3 — Triage-quality evidence (eval E07 groundwork)
 Owner: `orchestrator/tests/fixtures/` (planned) (new) · Parallel-safe: yes · Model tier: mid for fixture construction, highest for reviewing precision/recall results
