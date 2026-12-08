@@ -93,6 +93,7 @@ wiring, not missing primitives — and four of them are invariants with no enfor
 
 | Date | Where | Error | Fix / status |
 |---|---|---|---|
+| 2026-12-08 | `orchestrator/policy.py` | CI's CPython 3.12.12 prints IPv4-mapped IPv6 with a dotted tail; older 3.12 prints hex, so `classify_target` returned a different `target` string per patch release and 3 `test_classify_target_table` cases went red on PR 5 | Fixed 2026-12-08: `_go_form` pins Go's netip spelling; verified on 3.12.3 and 3.13 |
 | 2026-11-20 | `hunterd/store/badger_store.go` | `badger.DefaultOptions` peaked at about 720 MB RSS in a 200k-write test; a small VM would run out of memory | Open; fleet plan phase 2 (tuned options, `GOMEMLIMIT`) |
 | 2026-11-21 | `hunterd/probes/` | Both runners dial immediately; no scope check anywhere (I1-I5) | Fixed 2026-11-21, `hunterd/scope`; see plan item 1 |
 | 2026-11-21 | `operator/cmd/operator/main.go` | SHR-010: `keygen` silently overwrote an existing private key | Fixed 2026-11-21, `writeNewFile` (`os.O_EXCL`), `TestKeygenRefusesToOverwriteExistingKey` |

@@ -35,6 +35,20 @@ def _is_port(text: str) -> bool:
     return text.isascii() and text.isdigit() and 0 < int(text) <= 65535
 
 
+def _go_form(value: ipaddress.IPv4Network | ipaddress.IPv6Network | Any) -> str:
+    """Spell an address or range as Go's netip does, independent of the CPython release.
+
+    CPython 3.12.12 and 3.13 began printing IPv4-mapped IPv6 with a dotted tail
+    (`::ffff:192.0.2.7`); earlier releases print hex (`::ffff:c000:207`). Go always uses
+    the dotted tail, so pin that form here.
+    """
+    address = getattr(value, "network_address", value)
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+        mapped = f"::ffff:{address.ipv4_mapped}"
+        return f"{mapped}/{value.prefixlen}" if value is not address else mapped
+    return str(value)
+
+
 def classify_target(target: str, config: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """Derive kind, prefix length, breadth and the bare target from the target alone.
 
@@ -82,7 +96,7 @@ def classify_target(target: str, config: dict[str, Any] | None = None) -> dict[s
             bits, width, limit = bits - 96, 32, config["broad_prefix_threshold"]
         # A range at or below the threshold is broad, so a /24 needs an operator.
         broad = bits < width and bits <= limit
-        bare = str(network) if "/" in text else str(network.network_address)
+        bare = _go_form(network) if "/" in text else _go_form(network.network_address)
         return {"kind": "nftables", "prefix_len": network.prefixlen, "broad": broad, "target": bare}
     name = text.lower()
     if _HOSTNAME.fullmatch(name):  # fullmatch: Python's $ would allow a trailing newline
