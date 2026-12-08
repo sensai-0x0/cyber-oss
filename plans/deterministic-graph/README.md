@@ -54,6 +54,7 @@ is legal from a closed set, and the next state is a pure function of board and m
 | D3 | Deterministic emitter: seeded synthetic high-traffic `DeltaEvent` stream (lab ranges only) driving many threads, one per defender island | Same seed gives the same set of digests; throughput figure recorded |
 | D4 | Annotation side channel `ttp` (planned) for ATT&CK / ATLAS / STIX 2.1 IDs, written only by an `annotate` node no router reads | `W` row for `annotate` is `{ttp}` only |
 | D5 | Durable checkpointer wired once P2.2 is decided; what-if replay CLI | Restart tests in `orchestrator/tests/test_checkpointer_restart.py` extended |
+| D6 | Emergent Cyber Chronotopology (watch-only) and cryptographic defence, section 8 | Gates G1 to G7 in section 8 |
 
 ## 6. Defence when the tool is used offensively
 
@@ -69,3 +70,42 @@ controls that keep that safe are the ones above, read as a red team would:
 
 MITRE ATT&CK, MITRE ATLAS and STIX 2.1 are not in this plan's build. D4 reserves the
 channel and the access row so they can be added without touching routing.
+
+## 8. D6: Emergent Cyber Chronotopology (watch-only) and cryptographic defence
+
+**Hypothesis.** Adversarial behaviour can show discoverable spatiotemporal coherence even
+when each event looks benign. An incident is a candidate structure found by temporal
+coherence + relational convergence + behavioural evidence, not a predefined object.
+
+**Object.** The interaction tensor `X[i, j, r, t]`: participants `i`, `j`, interaction
+type `r`, time window `t`. The matrices in section 2 are projections of it: collapse
+participants to graph nodes and drop `t` for `T`; sum over `t` for the energy map.
+Spatial, temporal, spectral, topological and causal views are further projections of
+the same data.
+
+**Placement.** A shadow scorer beside the graph, shaped like `orchestrator/campaign.py`:
+`orchestrator/chronotopology.py` (planned, this plan). It writes only a `coherence`
+channel (planned, ADR 0008) and no router, scorer or approval reads it.
+
+**Cryptographic defence.** A detector that finds structure in history is only as
+trustworthy as the history, so every input and output is tamper-evident:
+
+- Windows are built only from records in the hash-chained ledger (`orchestrator/ledger.py`); a window carries the first and last `record_hash` it covers, and a broken chain refuses the window.
+- Each finding carries `state_digest` of its window and the detector version, and is appended to the ledger like a challenger score, so a replay can prove it saw the same bytes.
+- Checkpoints are chained: each checkpoint's `state_digest` is recorded with its parent's, so an edited checkpoint (memory poisoning) is detected on resume.
+- The detector holds no key. Only `operator/` signs actions (Ed25519); hunter commands stay signed per ADR 0007. A finding can never become a signed action without a named operator decision.
+- Synthetic campaigns in the D3 emitter include a tampering case (a reordered, dropped and forged record) that must be refused.
+
+**Gates (all hard).**
+
+| Gate | Check |
+|---|---|
+| G1 Watch-only | `WRITES` row for the detector is `{coherence}`; a test proves policy and routing are byte-identical with the detector on and off |
+| G2 Replay evidence | Lead time and false-flag rate measured with `orchestrator/eval/replay.py` on recorded campaign timelines, not only planted paths |
+| G3 Null baseline | Each finding beats a shuffled-time and a background-only control; reported with a correction for the number of entities, frequencies and windows searched |
+| G4 Jitter robustness | Planted campaigns with randomised cadence are still found through relational and behavioural evidence, or the miss is reported |
+| G5 Cost bound | Topological and spectral passes run on windowed summaries; throughput at the D3 emitter rate is recorded, and a window that overruns is skipped and logged, never truncated silently |
+| G6 Tamper evidence | Reordered, dropped, forged and checkpoint-edited inputs are all refused, with the failing hash named |
+| G7 Determinism | Same seed and ledger give the same findings and digests (section 3) |
+
+Promotion out of watch-only is a separate ADR, and waits on the SHR-007 fix recorded in `plans/ml-add/` so a better detector cannot raise auto-approved blocks.

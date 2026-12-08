@@ -31,3 +31,4 @@ unguarded write to it is the same class of fault as memory poisoning in any othe
 - Tests enforce the matrix today; wiring it as a runtime guard in `build_graph` is plan phase D2 in [../../plans/deterministic-graph/README.md](../../plans/deterministic-graph/README.md).
 - Future channels for ATT&CK, ATLAS or STIX 2.1 annotations get their own row and column; they never gain a write to `policy`.
 - Choice of the durable checkpointer backend stays with `plans/planv1.0/PHASE2.md` P2.2.
+- Plan phase D6 adds a watch-only `coherence` channel for the chronotopology detector. Its access row is `{coherence}` only, its inputs come only from the hash-chained ledger, and promoting it out of watch-only needs a new ADR.
