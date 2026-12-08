@@ -142,9 +142,48 @@ def synthesize_policy(state: GraphState) -> dict[str, Any]:
     return {"policy": policy}
 
 
-def apply_decision(policy: Policy, decision: dict[str, Any], config: dict[str, Any]) -> Policy:
-    """Return a new policy reflecting an operator decision, leaving the input untouched."""
-    if not bool(decision.get("approved", False)):
+INVALID_MOVE_REASON = "operator move was malformed; failed closed"
+_MOVE_KEYS = frozenset({"approved", "ttl_seconds"})
+
+
+def parse_move(decision: Any) -> dict[str, Any] | None:
+    """Return the operator's move if it is in the closed set, else None.
+
+    Legal moves: `{"approved": False}` (reject) and `{"approved": True}` with an optional
+    positive integer `ttl_seconds` (approve). Types are exact: `"false"` and `1` are not
+    booleans, `True` is not a TTL. Unknown keys are refused, so a move cannot carry a new
+    target, breadth or kind into the resumed state (ADR 0008).
+    """
+    if not isinstance(decision, dict) or not decision.keys() <= _MOVE_KEYS:
+        return None
+    approved = decision.get("approved")
+    if not isinstance(approved, bool):
+        return None
+    if not approved:
+        return {"approved": False} if "ttl_seconds" not in decision else None
+    if "ttl_seconds" not in decision:
+        return {"approved": True}
+    ttl = decision["ttl_seconds"]
+    if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl <= 0:
+        return None
+    return {"approved": True, "ttl_seconds": ttl}
+
+
+def apply_decision(policy: Policy, decision: Any, config: dict[str, Any]) -> Policy:
+    """Return a new policy reflecting an operator decision, leaving the input untouched.
+
+    A move outside the closed set fails closed: the action becomes `observe`, never approved.
+    """
+    move = parse_move(decision)
+    if move is None:
+        return {
+            **policy,
+            "action": "observe",
+            "approved": False,
+            "ttl_seconds": 0,
+            "reason": INVALID_MOVE_REASON,
+        }
+    if not move["approved"]:
         return {
             **policy,
             "action": "observe",
@@ -152,7 +191,7 @@ def apply_decision(policy: Policy, decision: dict[str, Any], config: dict[str, A
             "ttl_seconds": 0,
             "reason": "operator rejected mitigation",
         }
-    requested_ttl = int(decision.get("ttl_seconds", config["default_ttl_seconds"]))
+    requested_ttl = move.get("ttl_seconds", config["default_ttl_seconds"])
     return {
         **policy,
         "approved": True,
