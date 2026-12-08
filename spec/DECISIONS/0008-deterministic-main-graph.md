@@ -32,3 +32,5 @@ unguarded write to it is the same class of fault as memory poisoning in any othe
 - Future channels for ATT&CK, ATLAS or STIX 2.1 annotations get their own row and column; they never gain a write to `policy`.
 - Choice of the durable checkpointer backend stays with `plans/planv1.0/PHASE2.md` P2.2.
 - Plan phase D6 adds a watch-only `coherence` channel for the chronotopology detector. Its access row is `{coherence}` only, its inputs come only from the hash-chained ledger, and promoting it out of watch-only needs a new ADR.
+- 2026-12-08, Sunyata (decision card): the first deployment, on 2026-12-12, is propose-only with SQLite checkpoints, via `orchestrator/layer.py`. It refuses to start when `policy.yaml: auto_approve_narrow` is on and never calls `enforcerd`. This settles the backend question in `plans/planv1.0/PHASE2.md` P2.2 for that layer only.
+- Recorded finding: the ledger clock is inside each proposal's `evidence_digest`, so wall time reaches graph state through the ledger. Replays must inject the recorded clock; this is by design, not drift.

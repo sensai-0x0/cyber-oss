@@ -117,8 +117,13 @@ events are triaged, scored, recorded in the ledger, and every mitigation pauses 
 operator's move. Nothing is applied automatically (`policy.yaml: auto_approve_narrow`
 stays false) and `enforcerd` is not in the loop.
 
+Decided 2026-12-08 by Sunyata: propose-only with SQLite checkpoints. Entry point
+`orchestrator/layer.py` (`build_protective_layer`, `submit`, `resume`): one thread per
+event, refuses to start if auto-approval is on, tested across a simulated restart in
+`orchestrator/tests/test_layer.py`.
+
 Ready: D0 (determinism tests), D1 (closed move set), D2 (runtime access guard), the
-hash-chained ledger, the SQLite checkpointer helper with restart tests.
+hash-chained ledger, the SQLite checkpointer with restart tests.
 
 Not ready, so enforcement waits: rate limiter (I6), durable mitigation and reaper
 (I12, I13), scope bundle wired into `hunterd serve`, scope key custody (HC-2). The

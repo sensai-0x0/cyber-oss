@@ -1,14 +1,22 @@
 """Cluster -> Intel -> Mitigate StateGraph with bounded cyclic refinement."""
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from datetime import datetime
+from pathlib import Path
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 
 from orchestrator.cluster import cluster_event
 from orchestrator.determinism import guard
-from orchestrator.ledger import Challenger, LedgerWriter, make_propose_node, make_record_node
+from orchestrator.ledger import (
+    Challenger,
+    Ledger,
+    LedgerWriter,
+    make_propose_node,
+    make_record_node,
+)
 from orchestrator.policy import approve_policy, synthesize_policy
 from orchestrator.score import route_after_intel, score_threat_intel
 from orchestrator.state import GraphState
@@ -68,3 +76,19 @@ def build_sqlite_checkpointer(db_path: str) -> SqliteSaver:
     """
     connection = sqlite3.connect(db_path, check_same_thread=False)
     return SqliteSaver(connection)
+
+
+def build_durable_graph(
+    checkpoint_path: str | Path,
+    ledger_path: str | Path,
+    clock: Callable[[], datetime] | None = None,
+):
+    """Compile the graph with SQLite checkpoints and a file-backed ledger.
+
+    The ledger is constructed here so `graph.py` stays the only module that imports it
+    (`test_no_graph_node_reads_the_ledger`). `clock` stamps ledger records.
+    """
+    return build_graph(
+        checkpointer=build_sqlite_checkpointer(str(checkpoint_path)),
+        ledger=Ledger(ledger_path, clock=clock),
+    )

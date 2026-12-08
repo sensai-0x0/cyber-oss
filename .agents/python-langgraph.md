@@ -21,6 +21,8 @@ One responsibility per module. A node function lives beside the logic it runs, n
 | `orchestrator/campaign.py` | Shadow campaign belief scorer and its bounded SQLite store | Anything that writes `GraphState` or a policy decision |
 | `orchestrator/policy.py` | `load_policy`, `synthesize_policy`, `approve_policy` | Scoring, clustering |
 | `orchestrator/graph.py` | `build_graph(checkpointer=None)`: nodes, edges, compile | Business logic |
+| `orchestrator/determinism.py` | Access matrix `WRITES`, `guard`, run traces, transition matrix, digests (ADR 0008) | I/O, clock reads |
+| `orchestrator/layer.py` | Propose-only deployment entry over `graph.build_durable_graph`: `submit`, `resume` | Calls to `enforcerd`, auto-approval |
 | `orchestrator/policy.yaml` | Every threshold and TTL bound | Code |
 
 - `graph.py` stays wiring-only so topology is readable in one screen and nodes are unit-testable without compiling a graph.
