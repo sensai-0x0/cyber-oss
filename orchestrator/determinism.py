@@ -12,7 +12,7 @@ main graph" means here. Nothing in this module does I/O or reads the clock.
 
 import hashlib
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 NODES: tuple[str, ...] = ("cluster", "intel", "mitigate", "propose", "approval", "record")
@@ -47,6 +47,28 @@ def check_writes(node: str, update: Mapping[str, Any] | None) -> None:
     for channel in sorted(update or {}):
         if channel not in WRITES[node]:
             raise AccessViolation(f"{node} may not write {channel}")
+
+
+Node = Callable[[Any], dict[str, Any] | None]
+
+
+def guard(node: str, fn: Node) -> Node:
+    """Wrap a node so any write outside its `WRITES` row stops the run (plan phase D2).
+
+    Exceptions from the node, including LangGraph's interrupt, pass through untouched.
+    """
+    if node not in WRITES:
+        raise AccessViolation(f"unknown node {node}")
+
+    def guarded(state: Any) -> dict[str, Any] | None:
+        update = fn(state)
+        check_writes(node, update)
+        return update
+
+    guarded.__name__ = getattr(fn, "__name__", node)
+    guarded.__doc__ = fn.__doc__
+    guarded.__guarded__ = node  # type: ignore[attr-defined]
+    return guarded
 
 
 def _canonical(value: Any) -> bytes:

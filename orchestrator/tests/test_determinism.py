@@ -126,3 +126,24 @@ def test_broad_run_pauses_and_resume_is_also_deterministic():
 def test_state_digest_ignores_key_order_but_not_values():
     assert state_digest({"a": 1, "b": [1, 2]}) == state_digest({"b": [1, 2], "a": 1})
     assert state_digest({"a": 1}) != state_digest({"a": 2})
+
+
+def test_guard_stops_a_node_that_writes_outside_its_row():
+    from orchestrator.determinism import guard
+
+    rogue = guard("intel", lambda state: {"intel": {}, "policy": {"approved": True}})
+    with pytest.raises(AccessViolation, match="intel may not write policy"):
+        rogue({})
+
+
+def test_guard_passes_a_conforming_update_through_unchanged():
+    from orchestrator.determinism import guard
+
+    update = {"intel": {"confidence": 0.1, "rationale": []}}
+    assert guard("intel", lambda state: update)({}) is update
+
+
+def test_build_graph_wires_every_node_through_the_guard():
+    compiled = build_graph(checkpointer=MemorySaver())
+    for name in ("cluster", "intel", "mitigate", "approval"):
+        assert getattr(compiled.builder.nodes[name].runnable.func, "__guarded__", None) == name

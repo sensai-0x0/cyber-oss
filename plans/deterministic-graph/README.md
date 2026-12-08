@@ -41,7 +41,7 @@ The graph pauses at `interrupt()` in `approve_policy` and the operator makes a m
 is legal from a closed set, and the next state is a pure function of board and move.
 
 - Today: approve (with TTL) or reject. Durable backend choice stays with `plans/planv1.0/PHASE2.md` P2.2.
-- Next: a closed move set `approve | reject | edit_ttl | hold`, validated at the resume boundary (fixes the open `int(ttl_seconds)` error in `.agents/orchestration/obs/state-log.md`).
+- D1 (built): a closed move set, `{"approved": false}` or `{"approved": true}` with an optional positive integer `ttl_seconds`, parsed by `orchestrator/policy.py: parse_move`. Anything else fails closed to `observe`. Holding is simply not resuming.
 - Later: what-if replay from any `checkpoint_id` (time travel) to compare two moves without touching the live thread.
 
 ## 5. Phases
@@ -49,8 +49,8 @@ is legal from a closed set, and the next state is a pure function of board and m
 | Phase | Delivers | Gate |
 |---|---|---|
 | D0 | `orchestrator/determinism.py` (W, trace, T, digests) + `orchestrator/tests/test_determinism.py`; Claude review in CI | Tests green, ruff clean, outlines strict |
-| D1 | Resume validation: closed move set, typed decision, rejection of non-numeric TTL | Adversarial resume tests; I11, I14 unchanged |
-| D2 | `W` wired as a runtime guard in `build_graph` (wrap each node; violation stops the run and is logged) | Every existing graph test passes through the guard |
+| D1 | Resume validation: closed move set, typed decision, fail closed (built, `orchestrator/tests/test_operator_move.py`) | Adversarial resume tests; I11, I14 unchanged |
+| D2 | `W` wired as a runtime guard in `build_graph` via `determinism.guard` (built) | Every existing graph test passes through the guard |
 | D3 | Deterministic emitter: seeded synthetic high-traffic `DeltaEvent` stream (lab ranges only) driving many threads, one per defender island | Same seed gives the same set of digests; throughput figure recorded |
 | D4 | Annotation side channel `ttp` (planned) for ATT&CK / ATLAS / STIX 2.1 IDs, written only by an `annotate` node no router reads | `W` row for `annotate` is `{ttp}` only |
 | D5 | Durable checkpointer wired once P2.2 is decided; what-if replay CLI | Restart tests in `orchestrator/tests/test_checkpointer_restart.py` extended |
@@ -62,7 +62,7 @@ The same graph that proposes blocks can be pointed at hostile input on purpose. 
 controls that keep that safe are the ones above, read as a red team would:
 
 - Hostile `attributes` cannot reach `policy`: only `mitigate`, `propose` and `approval` hold that column, and provenance drops ASSERTED fields before scoring.
-- A forged resume payload is the only free input; D1 closes it.
+- A forged resume payload is the only free input; D1 closes it. Before D1, `{"approved": "false"}` approved a broad action because `bool("false")` is true.
 - The emitter (D3) never leaves lab ranges; active probing still needs a signed scope bundle.
 - Python is routing only (I7). `enforcerd` remains the enforcement point.
 
@@ -109,3 +109,17 @@ trustworthy as the history, so every input and output is tamper-evident:
 | G7 Determinism | Same seed and ledger give the same findings and digests (section 3) |
 
 Promotion out of watch-only is a separate ADR, and waits on the SHR-007 fix recorded in `plans/ml-add/` so a better detector cannot raise auto-approved blocks.
+
+## 9. Saturday 2026-12-12: propose-only protective layer
+
+What can go live safely this week is the deterministic graph in **propose-only** mode:
+events are triaged, scored, recorded in the ledger, and every mitigation pauses for the
+operator's move. Nothing is applied automatically (`policy.yaml: auto_approve_narrow`
+stays false) and `enforcerd` is not in the loop.
+
+Ready: D0 (determinism tests), D1 (closed move set), D2 (runtime access guard), the
+hash-chained ledger, the SQLite checkpointer helper with restart tests.
+
+Not ready, so enforcement waits: rate limiter (I6), durable mitigation and reaper
+(I12, I13), scope bundle wired into `hunterd serve`, scope key custody (HC-2). The
+durable checkpointer backend is a human decision (`plans/planv1.0/PHASE2.md` P2.2).
